@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#11191b">
+<title>RPM Pattern Lab</title>
+<meta name="description" content="Paint, order, and preview tachometer patterns for an 8 by 8 LED matrix.">
+<style>
+:root{color-scheme:dark;--bg:#0e1517;--panel:#162023;--edge:#2a3b3e;--ink:#ecf7f3;--muted:#a6bcb6;--mint:#9af6c1;--off:#212e31;--dark:#0b1112}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 64% 0%,#1c302d 0%,var(--bg) 53%);color:var(--ink);font:1rem/1.42 system-ui,sans-serif}main{max-width:1180px;margin:auto;padding:clamp(16px,3.2vw,40px)}header{margin:12px 0 24px}header small,.kicker{font-size:.85rem;letter-spacing:.14em;text-transform:uppercase;color:var(--mint);font-weight:750}h1{margin:.18em 0 .06em;font-size:clamp(2.4rem,6vw,4.1rem);line-height:1.03;letter-spacing:-.065em}h2{font-size:1.13rem;margin:0}p{margin:.45em 0;color:var(--muted)}button,select,input{font:inherit}button,select,input[type=number],input[type=text]{background:#1e2e30;color:var(--ink);border:1px solid #405655;border-radius:8px;padding:7px 10px}button{cursor:pointer;font-weight:650}button:hover:not(:disabled){border-color:var(--mint)}button:disabled{opacity:.4;cursor:default}:focus-visible{outline:3px solid #fff;outline-offset:3px}button.primary{background:var(--mint);color:#10241a;border-color:var(--mint)}button[aria-pressed=true]{outline:2px solid var(--mint);outline-offset:2px}.row{display:flex;flex-wrap:wrap;gap:9px;align-items:center}.toolbar{margin-bottom:14px}.toolbar select{max-width:100%}.toolbar label,.settings label{color:var(--muted);font-size:.9rem}.workspace{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}.panel{background:var(--panel);border:1px solid var(--edge);border-radius:17px;padding:clamp(12px,2.1vw,23px);min-width:0}.panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.tag{font:700 .78rem ui-monospace,monospace;letter-spacing:.06em;color:var(--muted);border:1px solid var(--edge);border-radius:20px;padding:4px 8px;white-space:nowrap}.matrix{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(3px,.65vw,7px);padding:clamp(10px,1.6vw,17px);border:1px solid #344548;background:var(--dark);border-radius:13px;max-width:420px;margin:12px auto;touch-action:none}.pixel{padding:0;aspect-ratio:1;border:1px solid #ffffff1c;border-radius:26%;background:var(--pixel,var(--off));color:var(--digit,#e6ffed);display:grid;place-items:center;font:700 clamp(.72rem,2.4vw,1rem) ui-monospace,monospace;min-width:0;user-select:none}.pixel.live{box-shadow:0 0 9px color-mix(in srgb,var(--pixel) 57%,transparent);border-color:#ffffff46}.pixel:not(.live):empty{background:var(--off)}.matrix.edit .pixel{cursor:crosshair}.matrix.edit .pixel:hover{border-color:white}.meta{font-size:.875rem;color:var(--muted)}.brush{margin:10px 0}.swatch{height:29px;width:29px;border-radius:50%;padding:0;border:2px solid #ffffff35;background:var(--swatch)}input[type=color]{width:35px;height:33px;padding:2px;background:#253436;border:1px solid #526460;border-radius:8px;cursor:pointer}.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.step{padding:6px 3px;font-size:.88rem}.step span{display:block;color:var(--muted);font: .73rem ui-monospace,monospace;margin-top:2px}.stage-fields{min-height:43px}.stage-fields input{width:6.65em}.stage-fields label,.settings label{display:inline-flex;align-items:center;gap:6px}.readout{font:750 clamp(1.7rem,4vw,2.65rem) ui-monospace,monospace;color:var(--mint);letter-spacing:-.045em;line-height:1.1}.range{display:grid;gap:5px;margin:12px 0}.range input{width:100%;accent-color:var(--mint);cursor:ew-resize}.ends{display:flex;justify-content:space-between;font:.8rem ui-monospace,monospace;color:var(--muted)}.settings{margin-top:12px;border-top:1px solid var(--edge);padding-top:12px}.settings input[type=number]{width:7em}.help{margin-top:10px;font-size:.9rem}.library{margin-top:14px}.library input[type=text]{min-width:0;width:min(100%,230px)}#notice{min-height:1.5em;margin:8px 0 0;font-size:.88rem;color:var(--mint)}@media(max-width:740px){.workspace{grid-template-columns:1fr}.matrix{max-width:400px}.toolbar button,.toolbar select{max-width:100%}}
+.custom-brush{margin:0 0 10px}.custom-brush label{color:var(--muted);font-size:.875rem}.custom-brush input{width:7em;font: .9rem ui-monospace,monospace}.custom-brush input[aria-invalid=true]{border-color:#ff7777}.usb-panel{margin-top:15px;padding:14px 10px 1px;border-top:1px solid var(--edge)}.usb-panel a{color:var(--mint)}.usb-panel summary{cursor:pointer;font-weight:700;margin:.55rem 0}.usb-panel ol{padding-left:1.3em}.usb-panel li{margin:.45rem 0}
+</style></head>
+<body><main>
+<header><small>SV650 · 8×8 tachometer prototype</small><h1>RPM Pattern Lab</h1><p>Paint the matrix, decide when each pixel lights up, then sweep through the RPM range.</p></header>
+<div class="row toolbar">
+<label for="preset">Start with</label><select id="preset"><option value="bar">Classic bar</option><option value="center">Center-out</option><option value="diagonal">Diagonal sweep</option><option value="blank">Blank canvas</option></select><button id="loadPreset">Load preset</button><button id="undo" disabled>Undo</button>
+</div>
+<div class="workspace">
+<section class="panel" aria-labelledby="paintTitle"><div class="panel-head"><h2 id="paintTitle">Paint &amp; order</h2><span class="tag" id="paintCount">0 / 64 assigned</span></div>
+<p class="meta" id="paintHelp">Pick a step and a color. Click or drag over LEDs. The number on a pixel is the step that turns it on.</p>
+<div id="editor" class="matrix edit" role="group" aria-label="Paintable LED matrix" aria-describedby="paintHelp"></div>
+<div class="row brush" id="palette" aria-label="Brush colors"></div>
+<div class="row custom-brush"><label for="hexBrush">Exact color</label><input id="hexBrush" type="text" maxlength="7" spellcheck="false" autocomplete="off" autocapitalize="off" value="#00ff00" aria-describedby="hexHint"><span id="hexHint" class="meta">Type a hex code, then paint.</span></div>
+<div class="row"><button id="fixPalette" disabled title="Replace only the three original mixed swatches in this draft">Fix old colors</button><button id="erase" aria-pressed="false">Eraser</button><button id="sample" aria-pressed="false" title="Pick a painted pixel to select its color and step">Pick from grid</button></div>
+<div id="steps" class="steps" aria-label="Activation step"></div>
+<div class="row stage-fields"><label class="meta" for="threshold">Step <span id="stageNum">1</span> starts at</label><input type="number" id="threshold" min="0" max="14000" step="1" aria-label="Activation RPM for selected step"><span class="meta">RPM</span><button id="earlier" title="Swap this step’s LED group with the previous step">Earlier</button><button id="later" title="Swap this step’s LED group with the next step">Later</button></div>
+</section>
+<section class="panel" aria-labelledby="previewTitle"><div class="panel-head"><h2 id="previewTitle">RPM preview</h2><span class="tag" id="activeStage">NO STEP</span></div>
+<div id="preview" class="matrix" role="img" aria-label="Simulated LED matrix at 0 RPM"></div>
+<div class="row"><output class="readout" id="rpmNumber" for="rpm">0 RPM</output><button class="primary" id="play">Play sweep</button></div>
+<label class="range meta" for="rpm">Scrub engine speed<input id="rpm" type="range" min="0" max="11500" step="1" value="0"></label>
+<div class="ends"><span>0 RPM</span><span id="rangeEnd">11,500 RPM</span></div>
+<div class="row settings"><label>Redline RPM <input id="redline" type="number" min="1000" max="20000" step="100" value="10500"></label><label><input type="checkbox" id="flash"> Flash final step</label></div>
+<div class="row settings"><label>Display <select id="mode"><option value="fill">Keep previous steps lit</option><option value="single">Only show current step</option></select></label></div>
+<p class="help">Redline is a simulation setting. USB bench mode mirrors the preview, not the motorcycle’s live RPM.</p><div class="usb-panel" aria-labelledby="usbTitle">
+ <div class="panel-head"><h2 id="usbTitle">USB bench preview</h2><span class="tag">ARDUINO NANO</span></div>
+ <div class="row"><button class="primary" id="usbConnect">Connect Arduino</button><button id="usbDisconnect" disabled>Disconnect</button></div>
+ <p id="usbStatus" class="meta" role="status">Upload the bench sketch, close Arduino Serial Monitor, then connect over USB.</p>
+ <div class="row settings"><label>Pixel wiring <select id="scanOrder"><option value="row-snake">Rows · zigzag</option><option value="row-straight">Rows · same direction</option><option value="column-snake">Columns · zigzag</option><option value="column-straight">Columns · same direction</option></select></label>
+ <label>First pixel <select id="scanOrigin"><option value="tl">Top left</option><option value="tr">Top right</option><option value="bl">Bottom left</option><option value="br">Bottom right</option></select></label></div>
+ <p class="meta"><label><input type="checkbox" id="cornerTest" disabled> Test matrix corners</label> (top left red, top right green, bottom left blue, bottom right white). Uncheck to resume mirroring.</p>
+ <details><summary>Arduino setup</summary><ol class="meta"><li><a href="./RpmLabBench.ino" download="RpmLabBench.ino">Download RpmLabBench.ino</a>. Save your tachometer sketch separately. This temporary sketch replaces the program on the Nano until you upload the original again.</li><li>In Arduino IDE, install <strong>Adafruit NeoPixel</strong> and upload the bench sketch using your usual board and port. It defaults to D6 and WS2812-style GRB pixels. Close Serial Monitor and Serial Plotter.</li><li>Keep the bike disconnected and use the matrix’s separate regulated 5 V supply with shared ground. Open this page directly in desktop Chrome or Edge, click <strong>Connect Arduino</strong>, and choose the Nano’s COM port.</li></ol></details>
+</div>
+</section>
+</div>
+<section class="panel library" aria-labelledby="saveTitle"><div class="panel-head"><h2 id="saveTitle">Save &amp; compare</h2><span class="tag">BROWSER STORAGE</span></div><div class="row"><input id="patternName" type="text" maxlength="60" aria-label="Pattern name" placeholder="Name this pattern"><button id="save">Save copy</button><select id="saved" aria-label="Saved pattern"><option value="">Saved patterns</option></select><button id="openSaved">Load saved</button><button id="deleteSaved">Delete saved</button></div><div class="row" style="margin-top:9px"><button id="export">Export JSON</button><button id="import">Import JSON</button><input id="importFile" type="file" accept=".json,application/json" hidden></div><p id="notice" role="status">Your current draft is kept in this browser when storage is available.</p></section>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const KEY="rpm-pattern-lab:v1", SAVE=KEY+":saved";
+const swatches=["#00ff00","#ffff00","#ff0000","#54cfff","#d38bff","#ffffff"];
+const oldPalette=new Map([["#34ed80",swatches[0]],["#ffe24c",swatches[1]],["#ff4b54",swatches[2]]]);
+const swatchNames=["Pure green","Pure yellow","Pure red","Sky blue","Violet","White"];
+const initialRpm=[2100,3350,4600,5900,7150,8400,9250,9850];
+const clone=obj=>JSON.parse(JSON.stringify(obj));
+const fmt=n=>n.toLocaleString("en-US");
+const hex=x=>typeof x==="string"&&/^#[0-9a-f]{6}$/i.test(x);
+let storageOK=true;
+function read(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{storageOK=false;return fallback}}
+function write(key,data){try{localStorage.setItem(key,JSON.stringify(data));return true}catch{storageOK=false;return false}}
+function preset(kind){
+ const labels={bar:"Classic bar",center:"Center-out",diagonal:"Diagonal sweep",blank:"Blank canvas"};
+ const p={format:"rpm-pattern-v1",name:labels[kind],thresholds:[...initialRpm],redline:10500,flash:true,mode:"fill",pixels:Array(64).fill(null)};
+ for(let y=0;y<8;y++)for(let x=0;x<8;x++){
+  let s=-1;
+  if(kind==="bar"&&y>=2&&y<=5)s=x;
+  if(kind==="center"&&y>=1&&y<=6){s=x<4?(3-x)*2:(x-4)*2+1}
+  if(kind==="diagonal"){s=Math.floor((x+7-y)*7/14)}
+  if(s>=0)p.pixels[y*8+x]={step:s,color:swatches[s<3?0:s<6?1:2]};
+ }
+ return p;
+}
+function validate(p){
+ if(!p||p.format!=="rpm-pattern-v1"||!Array.isArray(p.pixels)||p.pixels.length!==64||!Array.isArray(p.thresholds)||p.thresholds.length!==8||
+ !p.thresholds.every((n,i)=>Number.isInteger(n)&&n>=0&&n<=21000&&(i===0||n>p.thresholds[i-1]))||
+ !Number.isInteger(p.redline)||p.redline<1000||p.redline>20000||!["fill","single"].includes(p.mode)||typeof p.flash!=="boolean"||
+ !p.pixels.every(v=>v===null||(v&&Number.isInteger(v.step)&&v.step>=0&&v.step<8&&hex(v.color))))throw Error("That file isn’t a valid RPM Pattern Lab pattern.");
+ return {format:p.format,name:typeof p.name==="string"?p.name.slice(0,60):"Imported pattern",pixels:p.pixels.map(v=>v&&({step:v.step,color:v.color})),thresholds:p.thresholds.slice(),mode:p.mode,redline:p.redline,flash:p.flash};
+}
+let project;
+try{project=validate(read(KEY,null))}catch{project=preset("bar")}
+let saves=read(SAVE,[]);if(!Array.isArray(saves))saves=[];
+saves=saves.filter(s=>{try{return typeof s?.id==="string"&&!!validate(s.project)}catch{return false}});
+let step=0,brush=swatches[0],tool="paint",rpm=5900,editing=false,lastIndex=-1,playing=false,start=0,lastFrame=0;
+const history=[], cells=[], previewCells=[];
+const rememberedBrush=read(KEY+":brush",null);
+if(hex(rememberedBrush))brush=rememberedBrush;
+function say(s){$("notice").textContent=s}
+function snapshot(){history.push(clone(project));if(history.length>50)history.shift();$("undo").disabled=false}
+function storeDraft(){if(!write(KEY,project))say("Browser storage unavailable. Export JSON to keep your work.")}
+function bind(id,event,fn){$(id).addEventListener(event,fn)}
+function contrast(c){const n=parseInt(c.slice(1),16);return ((n>>16)*299+((n>>8)&255)*587+(n&255)*114)>150000?"#101919":"#fff"}
+function updateBrush(updateHex=true){
+ document.querySelectorAll(".swatch").forEach(b=>b.setAttribute("aria-pressed",String(tool==="paint"&&b.dataset.color===brush)));
+ $("customColor").value=brush;
+ if(updateHex){$("hexBrush").value=brush;$("hexBrush").removeAttribute("aria-invalid")}
+ $("erase").setAttribute("aria-pressed",String(tool==="erase"));
+ $("sample").setAttribute("aria-pressed",String(tool==="sample"));
+}
+function editorCell(i){
+ const b=cells[i],p=project.pixels[i];
+ b.textContent=p?String(p.step+1):"";
+ b.style.setProperty("--pixel",p?.color??"var(--off)");
+ b.style.setProperty("--digit",p?contrast(p.color):"var(--ink)");
+ const desc="Row "+(Math.floor(i/8)+1)+", column "+(i%8+1)+(p?", step "+(p.step+1)+", "+p.color:", off");
+ b.setAttribute("aria-label",desc);b.title=desc;
+}
+function draftStats(){
+ $("paintCount").textContent=project.pixels.filter(Boolean).length+" / 64 assigned";
+ $("fixPalette").disabled=!project.pixels.some(p=>p&&oldPalette.has(p.color.toLowerCase()));
+}
+function drawEditor(){for(let i=0;i<64;i++)editorCell(i);draftStats()}
+function drawSteps(){
+ [...$("steps").children].forEach((b,i)=>{
+  b.setAttribute("aria-pressed",String(i===step));
+  b.lastElementChild.textContent=fmt(project.thresholds[i])+" rpm";
+ });
+ $("stageNum").textContent=step+1;
+ $("threshold").min=step?project.thresholds[step-1]+1:0;
+ $("threshold").max=step<7?project.thresholds[step+1]-1:21000;
+ $("threshold").value=project.thresholds[step];
+ $("earlier").disabled=step===0;$("later").disabled=step===7;
+}
+function maxRpm(){return Math.max(project.redline+1000,project.thresholds[7],1000)}
+function activeAt(r){let a=-1;for(let i=0;i<8;i++)if(r>=project.thresholds[i])a=i;return a}
+function drawPreview(now=performance.now()){
+ const a=activeAt(rpm),red=rpm>=project.redline;
+ const flashOff=project.flash&&red&&Math.floor(now/240)%2===1;
+ let on=0;
+ for(let i=0;i<64;i++){
+  const p=project.pixels[i],b=previewCells[i];
+  const show=!!(p&&(project.mode==="single"?p.step===a:p.step<=a)&&!(flashOff&&p.step===7));
+  const color=show?p.color:"";
+  if(b.dataset.color!==color){b.dataset.color=color;b.classList.toggle("live",show);b.style.setProperty("--pixel",color||"var(--off)")}
+  if(show)on++;
+ }
+ const displayRpm=fmt(rpm)+" RPM";if($("rpmNumber").textContent!==displayRpm)$("rpmNumber").textContent=displayRpm;
+ const status=red?"REDLINE":a<0?"NO STEP":"STEP "+(a+1)+" / 8";
+ if($("activeStage").textContent!==status)$("activeStage").textContent=status;
+ $("preview").setAttribute("aria-label","Simulated LED matrix at "+displayRpm+", "+on+" pixels lit");
+}
+function refresh(){
+ drawEditor();drawSteps();updateBrush();
+ $("redline").value=project.redline;$("flash").checked=project.flash;$("mode").value=project.mode;
+ $("patternName").value=project.name;
+ $("rpm").max=maxRpm();rpm=Math.min(rpm,maxRpm());$("rpm").value=rpm;
+ $("rangeEnd").textContent=fmt(maxRpm())+" RPM";drawPreview();
+}
+function paint(i,remember){
+ if(i===lastIndex)return;lastIndex=i;
+ const old=project.pixels[i];
+ if(tool==="sample"){if(old){step=old.step;selectBrush(old.color);drawSteps()}else say("Pick a painted pixel.");return}
+ const value=tool==="erase"?null:{step,color:brush};
+ if((value===null&&old===null)||(value&&old?.step===value.step&&old?.color===value.color))return;
+ if(remember||!editing){snapshot();editing=true}
+ project.pixels[i]=value;editorCell(i);draftStats();drawPreview();
+}
+for(let i=0;i<64;i++){
+ const b=document.createElement("button");b.type="button";b.className="pixel";b.dataset.index=i;
+ b.addEventListener("click",e=>{if(e.detail===0){lastIndex=-1;paint(i,true);editing=false;storeDraft()}});
+ cells.push(b);$("editor").append(b);
+ const p=document.createElement("div");p.className="pixel";previewCells.push(p);$("preview").append(p);
+}
+let pointer=null,sampling=false;
+bind("editor","pointerdown",e=>{
+ if(e.button!==0||e.target.dataset.index===undefined||pointer!==null)return;
+ e.preventDefault();pointer=e.pointerId;lastIndex=-1;editing=false;sampling=tool==="sample";
+ $("editor").setPointerCapture(pointer);paint(Number(e.target.dataset.index),false);
+});
+bind("editor","pointermove",e=>{
+ if(e.pointerId!==pointer||sampling)return;const hit=document.elementFromPoint(e.clientX,e.clientY);
+ if(hit?.parentElement===$("editor")&&hit.dataset.index!==undefined)paint(Number(hit.dataset.index),false);
+});
+function finish(e){if(e.pointerId!==pointer)return;pointer=null;editing=false;lastIndex=-1;storeDraft()}
+for(const e of ["pointerup","pointercancel","lostpointercapture"])bind("editor",e,finish);
+for(const c of swatches){
+ const b=document.createElement("button");b.className="swatch";b.type="button";b.dataset.color=c;b.style.setProperty("--swatch",c);
+ const label=swatchNames[swatches.indexOf(c)]+" ("+c.toUpperCase()+")";
+ b.setAttribute("aria-label",label);b.title=label;
+ b.onclick=()=>selectBrush(c);$("palette").append(b);
+}
+const picker=document.createElement("input");picker.type="color";picker.id="customColor";picker.setAttribute("aria-label","Custom brush color");$("palette").append(picker);
+function selectBrush(c,updateHex=true){brush=c.toLowerCase();tool="paint";write(KEY+":brush",brush);updateBrush(updateHex)}
+for(const event of ["input","change"])bind("customColor",event,e=>selectBrush(e.target.value));
+function checkHex(final=false){
+ const input=$("hexBrush"),typed=input.value.trim(),color=typed.startsWith("#")?typed:"#"+typed;
+ if(hex(color)){input.removeAttribute("aria-invalid");$("hexHint").textContent="Type a hex code, then paint.";selectBrush(color,final)}
+ else if(final){input.setAttribute("aria-invalid","true");$("hexHint").textContent="Use six hex digits, like #00FF00."}
+}
+bind("hexBrush","input",()=>checkHex(false));
+bind("hexBrush","change",()=>checkHex(true));
+bind("hexBrush","keydown",event=>{if(event.key==="Enter"){event.preventDefault();checkHex(true)}});
+bind("fixPalette","click",()=>{
+ let count=0;
+ if(!project.pixels.some(p=>p&&oldPalette.has(p.color.toLowerCase())))return;
+ snapshot();
+ for(const p of project.pixels){
+   const fixed=p&&oldPalette.get(p.color.toLowerCase());
+   if(fixed){p.color=fixed;count++}
+ }
+ refresh();storeDraft();
+ if(storageOK)say("Updated "+count+" "+(count===1?"pixel":"pixels")+" to pure green, yellow, or red. Saved copies are unchanged.");
+});
+for(const [id,kind] of [["erase","erase"],["sample","sample"]])bind(id,"click",()=>{tool=tool===kind?"paint":kind;updateBrush()});
+for(let i=0;i<8;i++){
+ const b=document.createElement("button");b.className="step";b.type="button";b.append("Step "+(i+1),document.createElement("span"));
+ b.onclick=()=>{step=i;drawSteps()};$("steps").append(b);
+}
+function swap(dir){const next=step+dir;if(next<0||next>7)return;snapshot();
+ for(const p of project.pixels){if(p?.step===step)p.step=next;else if(p?.step===next)p.step=step}
+ step=next;refresh();storeDraft();
+}
+bind("earlier","click",()=>swap(-1));bind("later","click",()=>swap(1));
+bind("threshold","change",e=>{
+ const n=e.target.valueAsNumber;
+ if(!Number.isInteger(n)||n<+e.target.min||n>+e.target.max){say("Steps must stay in increasing RPM order. Use Earlier or Later to move a group.");drawSteps();return}
+ snapshot();project.thresholds[step]=n;refresh();storeDraft();
+});
+bind("redline","change",e=>{
+ const n=e.target.valueAsNumber;if(!Number.isInteger(n)||n<1000||n>20000){say("Enter a redline between 1,000 and 20,000 RPM.");refresh();return}
+ snapshot();project.redline=n;refresh();storeDraft();
+});
+bind("flash","change",e=>{snapshot();project.flash=e.target.checked;drawPreview();storeDraft()});
+bind("mode","change",e=>{snapshot();project.mode=e.target.value;drawPreview();storeDraft()});
+function stop(){playing=false;$("play").textContent="Play sweep"}
+bind("rpm","input",e=>{stop();rpm=+e.target.value;drawPreview()});
+bind("play","click",()=>{
+ if(playing){stop();return}
+ start=performance.now();playing=true;$("play").textContent="Pause sweep";
+});
+function tick(t){
+ if(t-lastFrame>32){lastFrame=t;
+  if(playing){
+   const f=((t-start)%8000)/8000;
+   rpm=Math.round((f<.75?f/.75:(1-f)/.25)*maxRpm());
+   $("rpm").value=rpm;
+  }
+  if(playing||(project.flash&&rpm>=project.redline))drawPreview(t);
+ }
+ requestAnimationFrame(tick);
+}
+bind("loadPreset","click",()=>{snapshot();project=preset($("preset").value);step=0;tool="paint";brush=swatches[0];refresh();storeDraft();if(storageOK)say("Loaded "+project.name+". Undo restores your previous draft.")});
+bind("undo","click",()=>{if(!history.length)return;project=history.pop();$("undo").disabled=!history.length;refresh();storeDraft()});
+bind("patternName","change",e=>{project.name=e.target.value.trim().slice(0,60);storeDraft()});
+function savedList(){
+ const select=$("saved");select.replaceChildren(new Option("Saved patterns",""));
+ for(const x of saves)select.add(new Option(x.project.name,x.id));
+}
+bind("save","click",()=>{
+ const name=$("patternName").value.trim();if(!name){say("Name your pattern before saving.");$("patternName").focus();return}
+ project.name=name;const item={id:Date.now()+"-"+Math.random().toString(36).slice(2),project:clone(project)};
+ const next=[...saves,item];
+ if(!write(SAVE,next)){say("Can’t save in this browser. Use Export JSON instead.");return}
+ saves=next;savedList();$("saved").value=item.id;storeDraft();say("Saved a copy of "+name+".")
+});
+bind("openSaved","click",()=>{
+ const item=saves.find(x=>x.id===$("saved").value);if(!item){say("Choose a saved pattern first.");return}
+ snapshot();project=clone(item.project);refresh();storeDraft();if(storageOK)say("Loaded "+project.name+".")
+});
+bind("deleteSaved","click",()=>{
+ const id=$("saved").value,item=saves.find(x=>x.id===id);if(!item){say("Choose a saved pattern first.");return}
+ if(!window.confirm("Delete saved copy of "+item.project.name+"?"))return;
+ const next=saves.filter(x=>x.id!==id);
+ if(write(SAVE,next)){saves=next;savedList();say("Deleted the saved copy. Your current draft is unchanged.")}else say("Couldn’t delete that saved copy.")
+});
+bind("export","click",()=>{
+ const p=clone(project);p.name=$("patternName").value.trim()||"RPM pattern";
+ const url=URL.createObjectURL(new Blob([JSON.stringify(p,null,2)],{type:"application/json"})),a=document.createElement("a");
+ a.href=url;a.download=(p.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"rpm-pattern")+".json";
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+bind("import","click",()=>$("importFile").click());
+bind("importFile","change",async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{
+  if(file.size>200000)throw Error("This file is too large for a pattern.");
+  const p=validate(JSON.parse(await file.text()));snapshot();project=p;refresh();storeDraft();if(storageOK)say("Imported "+p.name+".");
+ }catch(err){say(err instanceof SyntaxError?"That file isn’t valid JSON.":err.message)}
+ finally{e.target.value=""}
+});
+const usb = (() => {
+  const status=$("usbStatus"), connect=$("usbConnect"), disconnect=$("usbDisconnect");
+  const order=$("scanOrder"), origin=$("scanOrigin"), corners=$("cornerTest");
+  const encoder=new TextEncoder();
+  const LINE="RPM-LAB/1";
+  let port=null,reader=null,writer=null,readTask=null,closing=false,ready=false,working=false,writing=false,matched=false;
+  let last="", sentAt=-Infinity;
+  function tell(message){status.textContent=message}
+  function controls(){
+    connect.disabled=working||closing||!!port;disconnect.disabled=!ready||closing;
+    corners.disabled=!ready||closing;
+  }
+  function index(x,y,scan,startCorner){
+    if(startCorner.includes("r"))x=7-x;
+    if(startCorner.includes("b"))y=7-y;
+    const [major,minor]=scan.startsWith("column")?[x,y]:[y,x];
+    return major*8+(scan.endsWith("snake")&&(major&1)?7-minor:minor);
+  }
+  function frame(){
+    const out=Array(64).fill("000000");
+    for(let i=0;i<64;i++){
+      const x=i%8,y=Math.floor(i/8);
+      let c=previewCells[i].dataset.color||"";
+      if(corners.checked)c=({"0":"#ff0000","7":"#00ff00","56":"#0000ff","63":"#ffffff"})[i]||"";
+      out[index(x,y,order.value,origin.value)]=/^#[0-9a-f]{6}$/i.test(c)?c.slice(1):"000000";
+    }
+    return "!"+out.join("")+"\n";
+  }
+  function saveLayout(){
+    write(KEY+":usb-layout",{order:order.value,origin:origin.value});last="";
+  }
+  const settings=read(KEY+":usb-layout",null);
+  if([...order.options].some(o=>o.value===settings?.order))order.value=settings.order;
+  if([...origin.options].some(o=>o.value===settings?.origin))origin.value=settings.origin;
+  order.addEventListener("change",saveLayout);
+  origin.addEventListener("change",saveLayout);
+  corners.addEventListener("change",()=>{last=""});
+  async function readLines(input){
+    let partial="", decoder=new TextDecoder();
+    try{
+      while(true){
+        const {value,done}=await input.read();
+        if(done)break;
+        partial+=decoder.decode(value,{stream:true});
+        const lines=partial.split("\n");partial=lines.pop().slice(-1024);
+        for(const line of lines)if(line.trim()===LINE)matched=true;
+      }
+    }catch{}finally{
+      input.releaseLock();
+      if(ready&&!closing)void closeLink("USB connection lost. Plug the Nano back in and reconnect.");
+    }
+  }
+  async function closeLink(message){
+    if(closing)return;
+    closing=true;ready=false;controls();
+    const oldPort=port,oldReader=reader,oldWriter=writer,oldReadTask=readTask;
+    try{await oldReader?.cancel()}catch{}
+    try{await oldReadTask}catch{}
+    try{oldWriter?.releaseLock()}catch{}
+    try{await oldPort?.close()}catch{}
+    port=reader=writer=readTask=null;closing=false;writing=false;corners.checked=false;
+    controls();tell(message);
+  }
+  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  connect.addEventListener("click",async()=>{
+    if(working||closing||port)return;
+    if(!navigator.serial){tell("Open the site directly in desktop Chrome or Edge to use USB.");return}
+    working=true;controls();tell("Choose your Nano’s USB serial port.");
+    try{
+      port=await navigator.serial.requestPort();
+      await port.open({baudRate:115200});
+      writer=port.writable.getWriter();reader=port.readable.getReader();
+      matched=false;readTask=readLines(reader);
+      tell("Waiting for the RPM Lab receiver sketch…");
+      for(let i=0;i<12&&!matched;i++){
+        await writer.write(encoder.encode("?"));
+        if(!matched)await sleep(350);
+      }
+      if(!matched)throw Error("NO_RECEIVER");
+      ready=true;last="";sentAt=-Infinity;corners.checked=false;
+      tell("Connected. The physical matrix now mirrors the RPM preview.");
+    }catch(error){
+      const message=error?.message==="NO_RECEIVER"
+        ?"Port opened, but the receiver didn’t answer. Upload the bench sketch and reconnect."
+        :error?.name==="NotFoundError"?"No port selected. Connect when you’re ready."
+        :error?.name==="SecurityError"?"USB access is blocked here. Open the site directly in desktop Chrome or Edge and check its serial permissions."
+        :"Couldn’t open the port. Close Arduino Serial Monitor or any app using the port, then reconnect.";
+      await closeLink(message);
+    }finally{working=false;controls()}
+  });
+  disconnect.addEventListener("click",()=>closeLink("Disconnected. The matrix clears itself after a moment."));
+  setInterval(async()=>{
+    if(!ready||closing||writing||!writer)return;
+    const now=performance.now(),next=frame();
+    if(next===last&&now-sentAt<500)return;
+    writing=true;
+    try{await writer.write(encoder.encode(next));last=next;sentAt=now}
+    catch{void closeLink("USB write failed. Check the cable and reconnect.")}
+    finally{writing=false}
+  },82);
+  if(!navigator.serial)tell("The simulator works here. For USB, open this page directly in desktop Chrome or Edge.");
+  controls();
+})();
+
+savedList();refresh();if(!storageOK)say("Browser storage unavailable. Export JSON to keep your work.");requestAnimationFrame(tick);
+</script></body></html>
