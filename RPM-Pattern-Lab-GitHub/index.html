@@ -40,7 +40,7 @@
 </div>
 </section>
 </div>
-<section class="panel library" aria-labelledby="saveTitle"><div class="panel-head"><h2 id="saveTitle">Save &amp; compare</h2><span class="tag">BROWSER STORAGE</span></div><div class="row"><input id="patternName" type="text" maxlength="60" aria-label="Pattern name" placeholder="Name this pattern"><button id="save">Save copy</button><select id="saved" aria-label="Saved pattern"><option value="">Saved patterns</option></select><button id="openSaved">Load saved</button><button id="deleteSaved">Delete saved</button></div><div class="row" style="margin-top:9px"><button id="export">Export JSON</button><button id="import">Import JSON</button><input id="importFile" type="file" accept=".json,application/json" hidden></div><p id="notice" role="status">Your current draft is kept in this browser when storage is available.</p></section>
+<section class="panel library" aria-labelledby="saveTitle"><div class="panel-head"><h2 id="saveTitle">Save &amp; compare</h2><span class="tag">BROWSER STORAGE</span></div><div class="row"><input id="patternName" type="text" maxlength="60" aria-label="Pattern name" placeholder="Name this pattern"><button id="save">Save copy</button><select id="saved" aria-label="Saved pattern"><option value="">Saved patterns</option></select><button id="openSaved">Load saved</button><button id="deleteSaved">Delete saved</button></div><div class="row" style="margin-top:9px"><button id="export">Export JSON</button><button id="exportArduino">Export Arduino sketch</button><button id="import">Import JSON</button><input id="importFile" type="file" accept=".json,application/json" hidden></div><p id="arduinoStatus" class="meta" role="status">Arduino export uses the current pattern, Pixel wiring, and First pixel. It starts in D9 bench mode (D9 → D2, bike disconnected).</p><p id="notice" role="status">Your current draft is kept in this browser when storage is available.</p></section>
 </main>
 <script>
 "use strict";
@@ -276,6 +276,37 @@ bind("importFile","change",async e=>{
  }catch(err){say(err instanceof SyntaxError?"That file isn’t valid JSON.":err.message)}
  finally{e.target.value=""}
 });
+const ARDUINO_TEMPLATE = "// RPM Pattern Lab - standalone Nano sketch\n// Mode on first upload: bench sweep. Keep the motorcycle and BC547 output off D2.\n// Bench wiring: D9 -> D2 jumper. Matrix DIN is D6; matrix uses its own 5 V supply\n// with shared ground. Install Adafruit NeoPixel in Arduino IDE.\n#include <Arduino.h>\n#include <Adafruit_NeoPixel.h>\n\nconstexpr bool BENCH_TEST = true;\nconstexpr float PULSES_PER_REV = 0.0f;  // Set only after confirming bike calibration.\nconstexpr uint8_t INPUT_PIN = 2;\nconstexpr uint8_t GENERATOR_PIN = 9;\nconstexpr uint8_t LED_PIN = 6;\nconstexpr uint8_t LED_COUNT = 64;\nconstexpr uint8_t BRIGHTNESS_CAP = 16;\nconstexpr uint8_t OFF_STEP = 255;\n\nconstexpr unsigned long SAMPLE_MS = 100;\nconstexpr unsigned long SWEEP_MS = 5000;\nconstexpr unsigned long SWEEP_STEP_MS = 25;\nconstexpr unsigned int START_HZ = 225;\nconstexpr unsigned int END_HZ = 1000;\n\nconstexpr uint16_t THRESHOLDS[8] = {@@THRESHOLDS@@};\nconstexpr uint16_t REDLINE_RPM = @@REDLINE@@;\nconstexpr uint16_t SIM_MAX_RPM = @@MAX_RPM@@;\nconstexpr bool FILL_MODE = @@FILL@@;\nconstexpr bool FLASH_FINAL = @@FLASH@@;\n\nstruct Pixel { uint8_t step, r, g, b; };\n// Already ordered for the Pixel wiring and First pixel picked in the app.\nconst Pixel PATTERN[LED_COUNT] = {\n@@PIXELS@@\n};\n\nAdafruit_NeoPixel matrix(LED_COUNT, LED_PIN, NEO_GRB + NEO_KHZ800);\nvolatile unsigned long pulses = 0;\nunsigned long lastSample = 0;\nunsigned long sweepStart = 0;\nunsigned int generatorHz = 0;\nfloat rpm = 0;\nbool haveSignal = false;\nuint8_t shownStage = OFF_STEP;\nbool shownFlashOff = false;\n\nvoid countPulse() { ++pulses; }\n\nvoid setup() {\n  Serial.begin(9600);\n  matrix.begin();\n  matrix.setBrightness(BRIGHTNESS_CAP);\n  matrix.clear();\n  matrix.show();\n\n  pinMode(INPUT_PIN, BENCH_TEST ? INPUT_PULLUP : INPUT);\n  attachInterrupt(digitalPinToInterrupt(INPUT_PIN), countPulse, FALLING);\n  lastSample = millis();\n  sweepStart = lastSample;\n\n  if (!BENCH_TEST && PULSES_PER_REV <= 0.0f)\n    Serial.println(F(\"Display disabled: set calibrated PULSES_PER_REV.\"));\n}\n\nvoid updateGenerator(unsigned long now) {\n  if (!BENCH_TEST) return;\n  const unsigned long step = ((now - sweepStart) % SWEEP_MS) / SWEEP_STEP_MS;\n  const unsigned long finalStep = SWEEP_MS / SWEEP_STEP_MS - 1;\n  const unsigned int hz = START_HZ + (END_HZ - START_HZ) * step / finalStep;\n  if (hz != generatorHz) {\n    tone(GENERATOR_PIN, hz);\n    generatorHz = hz;\n  }\n}\n\nvoid sampleInput(unsigned long now) {\n  const unsigned long elapsed = now - lastSample;\n  if (elapsed < SAMPLE_MS) return;\n  noInterrupts();\n  const unsigned long count = pulses;\n  pulses = 0;\n  interrupts();\n  lastSample = now;\n  const float hz = count * 1000.0f / elapsed;\n  haveSignal = count != 0 && (BENCH_TEST || PULSES_PER_REV > 0.0f);\n  if (!haveSignal) rpm = 0;\n  else if (BENCH_TEST) {\n    // Bench-only mapping, not a calibration. Compensate half a sample's\n    // sweep lag so the preview can reach the final step before the reset.\n    const float leadHz = (END_HZ - START_HZ) * (SAMPLE_MS / 2.0f) / SWEEP_MS;\n    const float fraction = (hz + leadHz - START_HZ) / (END_HZ - START_HZ);\n    rpm = constrain(fraction, 0.0f, 1.0f) * SIM_MAX_RPM;\n  } else {\n    rpm = hz * 60.0f / PULSES_PER_REV;\n  }\n  Serial.print(F(\"Frequency: \"));\n  Serial.print(hz, 1);\n  Serial.print(BENCH_TEST ? F(\" Hz | Sim RPM: \") : F(\" Hz | RPM: \"));\n  Serial.println(rpm, 0);\n}\n\nvoid drawPattern(unsigned long now) {\n  uint8_t stage = OFF_STEP;\n  if (haveSignal) {\n    for (uint8_t s = 0; s < 8; ++s)\n      if (rpm >= THRESHOLDS[s]) stage = s;\n  }\n  const bool flashOff = stage == 7 && FLASH_FINAL && rpm >= REDLINE_RPM\n                     && ((now / 240UL) & 1UL);\n  // Avoid refreshing unchanged frames while D2 is counting pulses.\n  if (stage == shownStage && flashOff == shownFlashOff) return;\n  shownStage = stage;\n  shownFlashOff = flashOff;\n\n  for (uint8_t i = 0; i < LED_COUNT; ++i) {\n    const Pixel &p = PATTERN[i];\n    const bool active = stage != OFF_STEP && p.step != OFF_STEP &&\n      (FILL_MODE ? p.step <= stage : p.step == stage) &&\n      !(flashOff && p.step == 7);\n    matrix.setPixelColor(i, active ? matrix.Color(p.r, p.g, p.b) : 0);\n  }\n  matrix.show();\n}\n\nvoid loop() {\n  const unsigned long now = millis();\n  updateGenerator(now);\n  sampleInput(now);\n  drawPattern(now);\n}\n";
+function matrixIndex(x,y,scan,startCorner){
+  if(startCorner.includes("r"))x=7-x;
+  if(startCorner.includes("b"))y=7-y;
+  const [major,minor]=scan.startsWith("column")?[x,y]:[y,x];
+  return major*8+(scan.endsWith("snake")&&(major&1)?7-minor:minor);
+}
+function buildArduinoSketch(pattern, scan, corner){
+  const led=Array.from({length:64},()=>[255,0,0,0]);
+  pattern.pixels.forEach((p,i)=>{
+    if(p){const n=parseInt(p.color.slice(1),16);
+      led[matrixIndex(i%8,Math.floor(i/8),scan,corner)]=[p.step,n>>16,(n>>8)&255,n&255]}
+  });
+  const values={
+    THRESHOLDS:pattern.thresholds.join(", "),REDLINE:pattern.redline,
+    MAX_RPM:Math.max(pattern.redline+1000,pattern.thresholds[7]),
+    FILL:pattern.mode==="fill",FLASH:pattern.flash,
+    PIXELS:led.map(p=>"  {"+p.join(", ")+"}").join(",\n")
+  };
+  return ARDUINO_TEMPLATE.replace(/@@([A-Z_]+)@@/g,(_,key)=>values[key]);
+}
+bind("exportArduino","click",()=>{
+  if(!project.pixels.some(Boolean)){$("arduinoStatus").textContent="Paint at least one LED before exporting.";return}
+  const ino=buildArduinoSketch(project,$("scanOrder").value,$("scanOrigin").value);
+  const url=URL.createObjectURL(new Blob([ino],{type:"text/plain;charset=utf-8"}));
+  const a=document.createElement("a");
+  a.href=url;a.download="RpmLabPreset.ino";document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  $("arduinoStatus").textContent="Sketch downloaded with the current pattern and USB layout. Bench mode is on.";
+});
+
 const usb = (() => {
   const status=$("usbStatus"), connect=$("usbConnect"), disconnect=$("usbDisconnect");
   const order=$("scanOrder"), origin=$("scanOrigin"), corners=$("cornerTest");
@@ -288,19 +319,13 @@ const usb = (() => {
     connect.disabled=working||closing||!!port;disconnect.disabled=!ready||closing;
     corners.disabled=!ready||closing;
   }
-  function index(x,y,scan,startCorner){
-    if(startCorner.includes("r"))x=7-x;
-    if(startCorner.includes("b"))y=7-y;
-    const [major,minor]=scan.startsWith("column")?[x,y]:[y,x];
-    return major*8+(scan.endsWith("snake")&&(major&1)?7-minor:minor);
-  }
   function frame(){
     const out=Array(64).fill("000000");
     for(let i=0;i<64;i++){
       const x=i%8,y=Math.floor(i/8);
       let c=previewCells[i].dataset.color||"";
       if(corners.checked)c=({"0":"#ff0000","7":"#00ff00","56":"#0000ff","63":"#ffffff"})[i]||"";
-      out[index(x,y,order.value,origin.value)]=/^#[0-9a-f]{6}$/i.test(c)?c.slice(1):"000000";
+      out[matrixIndex(x,y,order.value,origin.value)]=/^#[0-9a-f]{6}$/i.test(c)?c.slice(1):"000000";
     }
     return "!"+out.join("")+"\n";
   }
